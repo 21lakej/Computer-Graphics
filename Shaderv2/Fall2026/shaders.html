@@ -27,7 +27,7 @@
 
     let camera, scene, renderer;
     let mesh;
-    let bullets;
+    let bullets=[];
     let can;
 
     function fun(x,y){
@@ -149,19 +149,18 @@
             b.position.z-=0.01;
         });
     }
-    function fire(){
-        bullet.position.z=0.01;
-    }
     function fire() {
+        let bullet = new THREE.Mesh(bgeom,material)
         bullet.position.copy(camera.position);
         scene.add(bullet);
+        bullets.push(bullet);
     }
 
     function animate() {
       //  mesh.rotation.x += 0.005;
       //  mesh.rotation.z += 0.01;
       //update bullet position
-        updateBullet()
+        updateBullet();
         uniforms1.time.value+=0.01;
         renderer.render( scene, camera );
 
