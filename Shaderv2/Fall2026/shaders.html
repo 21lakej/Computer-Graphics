@@ -146,7 +146,13 @@
      }
     function updateBullets() {
         bullets.forEach((b)=>{
-            b.position.z-=0.01;
+            if (b.position.z-=10.0);
+                const index = bullets.indexOf(b);
+                if(index !== -1)
+                    bullets.splice(index, 1) 
+                    scene.remove(b);
+                    b.mesh.dispose();
+                    b.material.dispose(); 
         });
     }
     function fire() {
@@ -179,7 +185,7 @@
 
 
 
-    document.getElementById('fire').addEventListener('click', fun)
+    document.getElementById('fire').addEventListener('click', fire)
 </script>
 <style>
     p {color:blue;}
