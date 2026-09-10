@@ -144,10 +144,10 @@
         mesh.rotation.z=1.57;   
      }
     function fire(){
-        bullet.position.z=0.01
+        bullet.position.z=0.01;
     }
     function fire() {
-        bullet.position=camera.position;
+        bullet.position.copy(camera.position);
         scene.add(bullet);
     }
 
