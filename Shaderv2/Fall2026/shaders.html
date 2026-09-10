@@ -27,6 +27,7 @@
 
     let camera, scene, renderer;
     let mesh;
+    let bullets;
     let can;
 
     function fun(x,y){
@@ -143,6 +144,11 @@
         mesh.rotation.x=2.0;
         mesh.rotation.z=1.57;   
      }
+    function updateBullets() {
+        bullets.forEach((b)=>{
+            b.position.z-=0.01;
+        });
+    }
     function fire(){
         bullet.position.z=0.01;
     }
