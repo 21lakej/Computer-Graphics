@@ -1,12 +1,54 @@
 <!DOCTYPE html>
 <html>
 <body>
+<button id="ZoomIn">+</button>
+<button id="ZoomOut">-</button>
+<button id="Left">&lt;</button>
+<button id="Right">></button>
+<button id="Up">^</button>
+<button id="Down">v</button>
+
+<button id="RotateLeft">R&lt;</button>
+<button id="RotateRight">R></button>
+<button id="RotateUp">R^</button>
+<button id="RotateDown">Rv</button>
     <canvas id="RiverScene" width="300" height="300"></canvas>
 
     <script type="module">
         import * as THREE from "./threejs/three.module.js";
 
         let cam, world, output;
+        let valueX = {value: 0.0};
+
+        const vSrc = `
+        varying vec2 coord;
+        void main() {
+            coord = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+            `;
+        const fSrc = `
+        varying vec2 coord;
+        uniform float time;
+        void main() {
+            float u = coord.x;
+            float v = coord.y;
+ 
+            float edge = abs(u-0.5)*2.0;
+            float depth = 1.0 - edge * edge;
+            float s = sin(v*4.0 - time);
+            float pattern = s/2.0 + .50;
+
+            vec3 darkBlue = vec3(0.0, 0.2, 0.5);
+            vec3 lightBlue = vec3(0.3, 0.6, 0.9);
+            vec3 veryDarkBlue = vec3(0.0, 0.05, 0.2);
+
+            vec3 stripeColor = mix(darkBlue, lightBlue, pattern);
+            vec3 waterColor = mix(stripeColor, veryDarkBlue, depth);
+
+            gl_FragColor = vec4(waterColor, 1.0);
+}
+        `;
 
         function setup() {
             let target = document.getElementById('RiverScene');
@@ -15,15 +57,39 @@
 
             world = new THREE.Scene();
 
-            output = new THREE.WebGLRenderer({ antilias: true, canvas: target });
+            let paint = new THREE.ShaderMaterial({
+                vertexShader: vSrc,
+                fragmentShader: fSrc,
+                uniforms: {time: valueX} 
+            });
+            let shape = new THREE.PlaneGeometry(4, 4);
+            let surface = new THREE.Mesh(shape, paint);
+            world.add(surface);
+            
+            output = new THREE.WebGLRenderer({ antialias: true, canvas: target });
             output.setAnimationLoop(loop);
         }
 
         function loop() {
+            valueX.value = valueX.value + 0.02;
             output.render(world, cam);
         }
 
+
+
         setup();
+        document.getElementById('ZoomIn').addEventListener('click', ()=>cam.position.z -= 0.5);
+        document.getElementById('ZoomOut').addEventListener('click', ()=>cam.position.z += 0.5);
+        document.getElementById('Left').addEventListener('click', ()=>cam.position.x -= 0.5);
+        document.getElementById('Right').addEventListener('click', ()=>cam.position.x += 0.5);
+        document.getElementById('Up').addEventListener('click', ()=>cam.position.y += 0.5);
+        document.getElementById('Down').addEventListener('click', ()=>cam.position.y -= 0.5);
+
+        document.getElementById('RotateLeft').addEventListener('click', ()=>cam.rotation.y += 0.2);
+        document.getElementById('RotateRight').addEventListener('click', ()=>cam.rotation.y -= 0.2);
+        document.getElementById('RotateUp').addEventListener('click', ()=>cam.rotation.x += 0.2);
+        document.getElementById('RotateDown').addEventListener('click', ()=>cam.rotation.x -= 0.2);
+    </script>
     </script>
 </body>
 </html>
