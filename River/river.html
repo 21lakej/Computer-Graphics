@@ -36,7 +36,7 @@
  
             float edge = abs(u-0.5)*2.0;
             float depth = 1.0 - edge * edge;
-            float s = sin(v*4.0 - time);
+            float s = sin(v*12.0 - time);
             float pattern = s/2.0 + .50;
 
             vec3 darkBlue = vec3(0.0, 0.2, 0.5);
@@ -53,7 +53,11 @@
         function setup() {
             let target = document.getElementById('RiverScene');
             cam = new THREE.PerspectiveCamera(90, 300/300, 0.1, 100);
-            cam.position.z = 5;
+            cam.position.x = 0;
+            cam.position.z = 0;
+            cam.position.y = -2;
+            cam.rotation.x = 1.57;
+
 
             world = new THREE.Scene();
 
@@ -62,9 +66,10 @@
                 fragmentShader: fSrc,
                 uniforms: {time: valueX} 
             });
-            let shape = new THREE.PlaneGeometry(4, 4);
+            let shape = new THREE.PlaneGeometry(4, 12);
             let surface = new THREE.Mesh(shape, paint);
             world.add(surface);
+            surface.rotation.x = 1.57;
             
             output = new THREE.WebGLRenderer({ antialias: true, canvas: target });
             output.setAnimationLoop(loop);
@@ -89,7 +94,6 @@
         document.getElementById('RotateRight').addEventListener('click', ()=>cam.rotation.y -= 0.2);
         document.getElementById('RotateUp').addEventListener('click', ()=>cam.rotation.x += 0.2);
         document.getElementById('RotateDown').addEventListener('click', ()=>cam.rotation.x -= 0.2);
-    </script>
     </script>
 </body>
 </html>
