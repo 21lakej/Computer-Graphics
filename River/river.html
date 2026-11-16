@@ -70,6 +70,14 @@
             let surface = new THREE.Mesh(shape, paint);
             world.add(surface);
             surface.rotation.x = 1.57;
+            //calling riverbed
+           let river_shape = buildFloor();
+           let bed_mat = new THREE.MeshBasicMaterial({color: 0x886644, wireframe: true});
+           let river_floor =  new THREE.Mesh(river_shape, bed_mat);
+           river_floor.rotation.x = -1.57;
+           river_floor.position.y = -4;
+           world.add(river_floor);
+
             
             output = new THREE.WebGLRenderer({ antialias: true, canvas: target });
             output.setAnimationLoop(loop);
@@ -79,6 +87,53 @@
             valueX.value = valueX.value + 0.02;
             output.render(world, cam);
         }
+
+        function bedHeight(x,y) {
+            return Math.cos(x*6.28/2)*0.32*Math.sin(y*6.28/6);
+        }
+
+        function buildFloor(){
+            let step_sz = 0.25;
+            let x_start = -2.0;
+            let x_end = 2.0;
+            let y_start = -6.0;
+            let y_end = 6.0;
+            let combine_tri = [];
+                for (let x = x_start + step_sz; x <= x_end; x += 0.25)
+                {
+                    for (let y = y_start + step_sz; y <= y_end; y += 0.25)
+                    {
+                        let hstart = bedHeight(x, y);
+                        let hbackx = bedHeight(x - step_sz, y);
+                        let hbacky = bedHeight(x, y - step_sz);
+                        let hbackxy = bedHeight(x - step_sz, y - step_sz);
+
+                        let triA = [
+                            x - step_sz, y - step_sz, hbackxy, 
+                            x, y, hstart,
+                            x, y - step_sz, hbacky
+                        ];
+
+                        let triB = [
+                            x - step_sz, y - step_sz, hbackxy, 
+                            x, y, hstart,
+                            x - step_sz, y, hbackx
+                        ];
+
+                        combine_tri = combine_tri.concat(triA);
+                        combine_tri = combine_tri.concat(triB);
+
+
+
+                    }
+                }
+                let floorshape = new THREE.BufferGeometry();
+                floorshape.setAttribute('position',
+                    new THREE.BufferAttribute(new Float32Array(combine_tri), 3));
+                return floorshape;
+        }
+        
+
 
 
 
