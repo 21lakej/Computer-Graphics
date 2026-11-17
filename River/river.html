@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <body>
+<!-- Button Control -->
 <button id="ZoomIn">+</button>
 <button id="ZoomOut">-</button>
 <button id="Left">&lt;</button>
@@ -12,6 +13,7 @@
 <button id="RotateRight">R></button>
 <button id="RotateUp">R^</button>
 <button id="RotateDown">Rv</button>
+<!--Canvas at 300x300-->
     <canvas id="RiverScene" width="300" height="300"></canvas>
 
     <script type="module">
@@ -19,7 +21,7 @@
 
         let cam, world, output;
         let valueX = {value: 0.0};
-
+        //Vertex 
         const vSrc = `
         varying vec2 coord;
         void main() {
@@ -27,6 +29,7 @@
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             }
             `;
+        //Fragment,Time, use to create wave effect
         const fSrc = `
         varying vec2 coord;
         uniform float time;
@@ -34,6 +37,7 @@
             float u = coord.x;
             float v = coord.y;
  
+            //Depth color change for waves
             float edge = abs(u-0.5)*2.0;
             float depth = 1.0 - edge * edge;
             float s = sin(v*12.0 - time);
@@ -49,7 +53,7 @@
             gl_FragColor = vec4(waterColor, 1.0);
 }
         `;
-
+        
         function setup() {
             let target = document.getElementById('RiverScene');
             cam = new THREE.PerspectiveCamera(90, 300/300, 0.1, 100);
@@ -66,11 +70,11 @@
                 fragmentShader: fSrc,
                 uniforms: {time: valueX} 
             });
-            let shape = new THREE.PlaneGeometry(4, 12);
+            let shape = new THREE.PlaneGeometry(6, 12);
             let surface = new THREE.Mesh(shape, paint);
             world.add(surface);
             surface.rotation.x = 1.57;
-            //calling riverbed
+            //calling riverbed, builds the floor, lays it down. 
            let river_shape = buildFloor();
            let bed_mat = new THREE.MeshBasicMaterial({color: 0x886644, wireframe: true});
            let river_floor =  new THREE.Mesh(river_shape, bed_mat);
@@ -82,20 +86,21 @@
             output = new THREE.WebGLRenderer({ antialias: true, canvas: target });
             output.setAnimationLoop(loop);
         }
-
+        //bumps timevaluex to make stripes flow
         function loop() {
             valueX.value = valueX.value + 0.02;
             output.render(world, cam);
         }
-
+        //Wavy rock bottom function gives back the height of the riverbed
         function bedHeight(x,y) {
             return Math.cos(x*6.28/2)*0.32*Math.sin(y*6.28/6);
         }
-
+        //Make a large grid, each square has two triangles, hieights make bumps
+        //returns the shape
         function buildFloor(){
             let step_sz = 0.25;
-            let x_start = -2.0;
-            let x_end = 2.0;
+            let x_start = -3.0;
+            let x_end = 3.0;
             let y_start = -6.0;
             let y_end = 6.0;
             let combine_tri = [];
