@@ -93,7 +93,7 @@
             varying float vegY;
             void main() {
                 vec3 darkGreen = vec3(0.04, 0.18, 0.08);
-                vec3 green = vec4(0.15, 0.45, 0.20);
+                vec3 green = vec3(0.15, 0.45, 0.20);
                 vec3 finalColor = mix(darkGreen, green, vegY);
                 gl_FragColor = vec4(finalColor, 1.0);
             }
@@ -132,6 +132,7 @@
            river_floor.position.y = -4;
            world.add(river_floor);
            buildRocks(river_floor);
+           buildVeg(river_floor);
 
             
             output = new THREE.WebGLRenderer({ antialias: true, canvas: target });
@@ -209,15 +210,19 @@
         }
 
         function buildVeg(floor){
-            let vegMat = new THREE.MeshBasicMaterial({color: 0x000000});
+            let vegMat = new THREE.ShaderMaterial({
+                vertexShader: vegVsrc,
+                fragmentShader: vegFsrc,
+                uniforms: {time: valueX},
+                side: THREE.DoubleSide
+            });
             for (let i = 0; i < 8; i++) {
-                plant.rotation.x = 1.57;
                 let x = Math.random()*7.0-3.5;
                 let y = Math.random()*12.0-6.0;
                 let length = Math.random()*0.8+0.5 //lenght of veg 
-                let veg = new THREE.Mesh(new THREE.coneGeometry(radius, heignt, 6), vegMat);
-                veg.scale;
-                veg.position;
+                let veg = new THREE.Mesh(new THREE.PlaneGeometry(0.15, length, 1, 8), vegMat);
+                veg.rotation.x = 1.57;
+                veg.position.set(x, y, bedHeight(x,y) + length/2);
                 floor.add(veg);
             }
         }
