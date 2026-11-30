@@ -56,14 +56,20 @@
             //Floor
             const bedVrsc =`
             varying float bedH;
+            varying vec3 bedN;
             void main() {
+                bedN = normal;
                 bedH = position.z;
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+                //shadow
+
             }
             `;
             const bedFsrc = `
             varying float bedH;
+            varying vec3 bedN;
             void main() {
+                
                 float bump = clamp(bedH/ 0.64 + 0.5, 0.0, 1.0);
                 float bank = clamp((bedH)/ 4.0, 0.0, 1.0);
 
@@ -73,6 +79,10 @@
 
                 vec3 bedColor = mix(mud, sand, bump);
                 vec3 finalColor = mix(bedColor, green, bank);
+
+                //shadow
+                float light = max(dot(normalize(bedN), vec3(0.0, 0.0, 1.0)), 0.0);
+                finalColor = finalColor * mix(0.7, 1.0, light);
 
                 gl_FragColor = vec4(finalColor, 1.0);
                 }
@@ -109,6 +119,13 @@
 
 
             world = new THREE.Scene();
+            //soft light so shadows arent too dark
+            let ambient = new THREE.AmbientLight(0xffffff, 0.4);
+            world.add(ambient);
+            //main light from above
+            let sun = new THREE.DirectionalLight(0xffffff, 1.0)
+            sun.position.set(0,10,0);
+            world.add(sun);
             //background color to be murky green/blue
             world.background = new THREE.Color(0x125c54);
 
@@ -167,8 +184,8 @@
 
                         let triA = [
                             x - step_sz, y - step_sz, hbackxy, 
-                            x, y, hstart,
-                            x, y - step_sz, hbacky
+                            x, y- step_sz, hbacky,
+                            x, y, hstart
                         ];
 
                         let triB = [
@@ -187,13 +204,15 @@
                 let floorshape = new THREE.BufferGeometry();
                 floorshape.setAttribute('position',
                     new THREE.BufferAttribute(new Float32Array(combine_tri), 3));
+                //Shading line
+                floorshape.computeVertexNormals();
                 return floorshape;
 
 
         }
         // Find random x and y accross river bed, make small spheres, and place at x,y at the bedheight
         function buildRocks(floor){
-            let rockMat = new THREE.MeshBasicMaterial({color: 0x5a5550});
+            let rockMat = new THREE.MeshLambertMaterial({color: 0x5a5550});
             //15 rocks
             for (let i = 0; i < 15; i++) {
                 let x = Math.random()*7.0-3.5; //flat parts along x and y
