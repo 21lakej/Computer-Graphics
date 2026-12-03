@@ -21,40 +21,55 @@
 
         let cam, world, output;
         let valueX = {value: 0.0};
+        //---River Surface---
         //Vertex 
-        const vSrc = `
+        const riverVert = `
         varying vec2 coord;
         void main() {
             coord = uv;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             }
             `;
-        //Fragment,Time, used for waves and sway
-        const fSrc = `
+        //Fragment shader, color depth of the wave, time moves the stripes, u accross, v along
+        const riverFrag = `
         varying vec2 coord;
         uniform float time;
         void main() {
             float u = coord.x;
             float v = coord.y;
  
-            //Depth color change for waves
-            float edge = abs(u-0.5)*2.0;
-            float depth = 1.0 - edge * edge;
+            //Depth color
+            float edge = abs(u-0.5)*2.0; //distance from middle 
+            float depth = 1.0 - edge * edge; //closeness to middle from edge
+            //Waves
             float s = sin(v*12.0 - time);
             float pattern = s/2.0 + .50;
 
             vec3 darkBlue = vec3(0.0, 0.2, 0.5);
             vec3 lightBlue = vec3(0.3, 0.6, 0.9);
             vec3 veryDarkBlue = vec3(0.0, 0.05, 0.2);
-
+            
+            //
             vec3 stripeColor = mix(darkBlue, lightBlue, pattern);
             vec3 waterColor = mix(stripeColor, veryDarkBlue, depth);
 
             gl_FragColor = vec4(waterColor, 1.0);
-}
+        }
         `;
+        function buildRiver(){
+            let paint = new THREE.ShaderMaterial({
+                vertexShader: riverVert,
+                fragmentShader: riverFrag,
+                uniforms: {time: valueX} 
+            });
+            let shape = new THREE.PlaneGeometry(10, 12); 
+            //river surface
+            let surface = new THREE.Mesh(shape, paint);
+            world.add(surface);
+            surface.rotation.x = 1.57;                       
+        }
             //Floor
-            const bedVrsc =`
+            const bedVert =`
             varying float bedH;
             varying vec3 bedN;
             void main() {
@@ -65,7 +80,7 @@
 
             }
             `;
-            const bedFsrc = `
+            const bedFrag = `
             varying float bedH;
             varying vec3 bedN;
             void main() {
@@ -88,7 +103,7 @@
                 }
             `;
             //vegetation sway vertex
-            const vegVsrc = `
+            const vegVert = `
             uniform float time; 
             varying float vegY; //position along the veg
             void main() {
@@ -99,7 +114,7 @@
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
                 }
             `;
-            const vegFsrc = `
+            const vegFrag = `
             varying float vegY;
             void main() {
                 vec3 darkGreen = vec3(0.04, 0.18, 0.08);
@@ -119,30 +134,27 @@
 
 
             world = new THREE.Scene();
+        
             //soft light so shadows arent too dark
             let ambient = new THREE.AmbientLight(0xffffff, 0.4);
             world.add(ambient);
+
             //main light from above
             let sun = new THREE.DirectionalLight(0xffffff, 1.0)
             sun.position.set(0,10,0);
             world.add(sun);
+
+            //riversurface, makes surface and lays it above the scene.
+            buildRiver();
+
             //background color to be murky green/blue
             world.background = new THREE.Color(0x125c54);
 
-            let paint = new THREE.ShaderMaterial({
-                vertexShader: vSrc,
-                fragmentShader: fSrc,
-                uniforms: {time: valueX} 
-            });
-            let shape = new THREE.PlaneGeometry(10, 12);
-            let surface = new THREE.Mesh(shape, paint);
-            world.add(surface);
-            surface.rotation.x = 1.57;
             //calling riverbed, builds the floor, lays it down. 
            let river_shape = buildFloor();
            let bed_mat = new THREE.ShaderMaterial({
-                vertexShader: bedVrsc,
-                fragmentShader: bedFsrc,
+                vertexShader: bedVert,
+                fragmentShader: bedFrag,
                 side: THREE.DoubleSide});
            let river_floor =  new THREE.Mesh(river_shape, bed_mat);
            river_floor.rotation.x = -1.57;
@@ -230,8 +242,8 @@
 
         function buildVeg(floor){
             let vegMat = new THREE.ShaderMaterial({
-                vertexShader: vegVsrc,
-                fragmentShader: vegFsrc,
+                vertexShader: vegVert,
+                fragmentShader: vegFrag,
                 uniforms: {time: valueX},
                 side: THREE.DoubleSide
             });
