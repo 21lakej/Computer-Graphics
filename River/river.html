@@ -14,266 +14,270 @@
 <button id="RotateUp">R^</button>
 <button id="RotateDown">Rv</button>
 <!--Canvas at 300x300-->
-    <canvas id="RiverScene" width="300" height="300"></canvas>
+<canvas id="RiverScene" width="300" height="300"></canvas>
 
-    <script type="module">
-        import * as THREE from "./threejs/three.module.js";
+<script type="module">
+    import * as THREE from "./threejs/three.module.js";
 
-        let cam, world, output;
-        let valueX = {value: 0.0};
-        //---River Surface---
-        //Vertex 
-        const riverVert = `
-        varying vec2 coord;
-        void main() {
-            coord = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-            `;
-        //Fragment shader, color depth of the wave, time moves the stripes, u accross, v along
-        const riverFrag = `
-        varying vec2 coord;
-        uniform float time;
-        void main() {
-            float u = coord.x;
-            float v = coord.y;
- 
-            //Depth color
-            float edge = abs(u-0.5)*2.0; //distance from middle 
-            float depth = 1.0 - edge * edge; //closeness to middle from edge
-            //Waves
-            float s = sin(v*12.0 - time);
-            float pattern = s/2.0 + .50;
+    let cam, world, output;
+    let valueX = {value: 0.0};
+    
+    function setup() {
+        let target = document.getElementById('RiverScene');
+        cam = new THREE.PerspectiveCamera(90, 300/300, 0.1, 100);
+        cam.position.x = 0;
+        cam.position.z = 0;
+        cam.position.y = -2;
+        cam.rotation.x = 1.57;
 
-            vec3 darkBlue = vec3(0.0, 0.2, 0.5);
-            vec3 lightBlue = vec3(0.3, 0.6, 0.9);
-            vec3 veryDarkBlue = vec3(0.0, 0.05, 0.2);
-            
-            //
-            vec3 stripeColor = mix(darkBlue, lightBlue, pattern);
-            vec3 waterColor = mix(stripeColor, veryDarkBlue, depth);
+        //Build the scene
+        world = new THREE.Scene();
+    
+        //soft light so shadows arent too dark
+        let ambient = new THREE.AmbientLight(0xffffff, 0.4);
+        world.add(ambient);
 
-            gl_FragColor = vec4(waterColor, 1.0);
+        //main light from above
+        let sun = new THREE.DirectionalLight(0xffffff, 1.0)
+        sun.position.set(0,10,0);
+        world.add(sun);
+
+        //background color to be murky green/blue
+        world.background = new THREE.Color(0x125c54);
+
+        //riversurface, makes surface and lays it above the scene.
+        buildRiver();
+        let floor = buildBed();
+        buildRocks(floor);
+        buildVeg(floor);
+
+        
+        output = new THREE.WebGLRenderer({ antialias: true, canvas: target });
+        output.setAnimationLoop(loop);
+    }
+    //bumps timevaluex to make stripes flow
+    function loop() {
+        valueX.value = valueX.value + 0.02;
+        output.render(world, cam);
+    }        
+    //---River Surface---
+    //Places corners and passes uv 
+    const riverVert = `
+    varying vec2 coord;
+    void main() {
+        coord = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
         `;
-        function buildRiver(){
-            let paint = new THREE.ShaderMaterial({
-                vertexShader: riverVert,
-                fragmentShader: riverFrag,
-                uniforms: {time: valueX} 
-            });
-            let shape = new THREE.PlaneGeometry(10, 12); 
-            //river surface
-            let surface = new THREE.Mesh(shape, paint);
-            world.add(surface);
-            surface.rotation.x = 1.57;                       
-        }
-            //Floor
-            const bedVert =`
-            varying float bedH;
-            varying vec3 bedN;
-            void main() {
-                bedN = normal;
-                bedH = position.z;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
-                //shadow
+    //Fragment shader, color depth of the wave, time moves the stripes, u accross, v along
+    const riverFrag = `
+    varying vec2 coord;
+    uniform float time;
+    void main() {
+        float u = coord.x;
+        float v = coord.y;
 
-            }
-            `;
-            const bedFrag = `
-            varying float bedH;
-            varying vec3 bedN;
-            void main() {
-                
-                float bump = clamp(bedH/ 0.64 + 0.5, 0.0, 1.0);
-                float bank = clamp((bedH)/ 4.0, 0.0, 1.0);
+        //Depth color
+        float edge = abs(u-0.5)*2.0; //distance from middle 
+        float depth = 1.0 - edge * edge; //closeness to middle from edge
+        //Waves
+        float s = sin(v*12.0 - time);
+        float pattern = s/2.0 + .50;
 
-                vec3 mud = vec3(0.25, 0.18, 0.10);
-                vec3 sand = vec3(0.65, 0.55, 0.38);
-                vec3 green = vec3(0.10, 0.35, 0.22);
-
-                vec3 bedColor = mix(mud, sand, bump);
-                vec3 finalColor = mix(bedColor, green, bank);
-
-                //shadow
-                float light = max(dot(normalize(bedN), vec3(0.0, 0.0, 1.0)), 0.0);
-                finalColor = finalColor * mix(0.7, 1.0, light);
-
-                gl_FragColor = vec4(finalColor, 1.0);
-                }
-            `;
-            //vegetation sway vertex
-            const vegVert = `
-            uniform float time; 
-            varying float vegY; //position along the veg
-            void main() {
-                vec3 p = position;
-                float sway = sin(uv.y*1.0-time) * uv.y * 0.2;
-                p.x = p.x + sway;
-                vegY = uv.y;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-                }
-            `;
-            const vegFrag = `
-            varying float vegY;
-            void main() {
-                vec3 darkGreen = vec3(0.04, 0.18, 0.08);
-                vec3 green = vec3(0.15, 0.45, 0.20);
-                vec3 finalColor = mix(darkGreen, green, vegY);
-                gl_FragColor = vec4(finalColor, 1.0);
-            }
-            `;
+        vec3 darkBlue = vec3(0.0, 0.2, 0.5);
+        vec3 lightBlue = vec3(0.3, 0.6, 0.9);
+        vec3 veryDarkBlue = vec3(0.0, 0.05, 0.2);
         
-        function setup() {
-            let target = document.getElementById('RiverScene');
-            cam = new THREE.PerspectiveCamera(90, 300/300, 0.1, 100);
-            cam.position.x = 0;
-            cam.position.z = 0;
-            cam.position.y = -2;
-            cam.rotation.x = 1.57;
+        //
+        vec3 stripeColor = mix(darkBlue, lightBlue, pattern);
+        vec3 waterColor = mix(stripeColor, veryDarkBlue, depth);
+
+        gl_FragColor = vec4(waterColor, 1.0);
+    }
+    `;
+    function buildRiver(){
+        let paint = new THREE.ShaderMaterial({
+            vertexShader: riverVert,
+            fragmentShader: riverFrag,
+            uniforms: {time: valueX} 
+        });
+        let shape = new THREE.PlaneGeometry(10, 12); 
+        //river surface
+        let surface = new THREE.Mesh(shape, paint);
+        world.add(surface);
+        surface.rotation.x = 1.57;                       
+    }
+    //---RiverBed---
+    //Passes corner height and face direction,
+    const bedVert =`
+    varying float bedH;
+    varying vec3 bedN;
+    void main() {
+        //shading
+        bedN = normal;
+        bedH = position.z;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
 
 
-            world = new THREE.Scene();
-        
-            //soft light so shadows arent too dark
-            let ambient = new THREE.AmbientLight(0xffffff, 0.4);
-            world.add(ambient);
+    }
+    `;
+    //colors by height, shades by slope
+    const bedFrag = `
+    varying float bedH;
+    varying vec3 bedN;
+    void main() {
+        //dips to bump tops from 0 to 1
+        float bump = clamp(bedH/ 0.64 + 0.5, 0.0, 1.0);
+        //0 at floor, 1 at the top of the wall
+        float bank = clamp((bedH)/ 4.0, 0.0, 1.0);
 
-            //main light from above
-            let sun = new THREE.DirectionalLight(0xffffff, 1.0)
-            sun.position.set(0,10,0);
-            world.add(sun);
+        vec3 mud = vec3(0.25, 0.18, 0.10);
+        vec3 sand = vec3(0.65, 0.55, 0.38);
+        vec3 green = vec3(0.10, 0.35, 0.22);
 
-            //riversurface, makes surface and lays it above the scene.
-            buildRiver();
+        vec3 bedColor = mix(mud, sand, bump);
+        vec3 finalColor = mix(bedColor, green, bank);
 
-            //background color to be murky green/blue
-            world.background = new THREE.Color(0x125c54);
+        //shading
+        float light = max(dot(normalize(bedN), vec3(0.0, 0.0, 1.0)), 0.0);
+        finalColor = finalColor * mix(0.7, 1.0, light);
 
-            //calling riverbed, builds the floor, lays it down. 
-           let river_shape = buildFloor();
-           let bed_mat = new THREE.ShaderMaterial({
-                vertexShader: bedVert,
-                fragmentShader: bedFrag,
-                side: THREE.DoubleSide});
-           let river_floor =  new THREE.Mesh(river_shape, bed_mat);
-           river_floor.rotation.x = -1.57;
-           river_floor.position.y = -4;
-           world.add(river_floor);
-           buildRocks(river_floor);
-           buildVeg(river_floor);
-
-            
-            output = new THREE.WebGLRenderer({ antialias: true, canvas: target });
-            output.setAnimationLoop(loop);
-        }
-        //bumps timevaluex to make stripes flow
-        function loop() {
-            valueX.value = valueX.value + 0.02;
-            output.render(world, cam);
-        }
-        //Wavy rock bottom function gives back the height of the riverbed, + (4/9) * x * x makes curve
-        function bedHeight(x,y) {
-            return Math.cos(x*6.28/2)*0.32*Math.sin(y*6.28/6) + (4/15625) * x * x * x * x * x * x;
-        }
-        //Make a large grid, each square has two triangles, hieights make bumps
-        //returns the shape
-        function buildFloor(){
-            let step_sz = 0.25;
-            let x_start = -5.0;
-            let x_end = 5.0;
-            let y_start = -6.0;
-            let y_end = 6.0;
-            let combine_tri = [];
-                for (let x = x_start + step_sz; x <= x_end; x += 0.25)
+        gl_FragColor = vec4(finalColor, 1.0);
+    }
+    `;
+    //Wavy rock bottom function gives back the height of the riverbed, + (4/15625) * x^6 makes curve
+    function bedHeight(x,y) {
+        return Math.cos(x*6.28/2)*0.32*Math.sin(y*6.28/6) + (4/15625) * x * x * x * x * x * x;
+    }
+    //Make a large grid, each square has two triangles, hieights make bumps
+    //returns the shape
+    function buildFloor(){
+        let step_sz = 0.25;
+        let x_start = -5.0;
+        let x_end = 5.0;
+        let y_start = -6.0;
+        let y_end = 6.0;
+        let combine_tri = [];
+            for (let x = x_start + step_sz; x <= x_end; x += step_sz)
+            {
+                for (let y = y_start + step_sz; y <= y_end; y += step_sz)
                 {
-                    for (let y = y_start + step_sz; y <= y_end; y += 0.25)
-                    {
-                        let hstart = bedHeight(x, y);
-                        let hbackx = bedHeight(x - step_sz, y);
-                        let hbacky = bedHeight(x, y - step_sz);
-                        let hbackxy = bedHeight(x - step_sz, y - step_sz);
+                    let hstart = bedHeight(x, y);
+                    let hbackx = bedHeight(x - step_sz, y);
+                    let hbacky = bedHeight(x, y - step_sz);
+                    let hbackxy = bedHeight(x - step_sz, y - step_sz);
 
-                        let triA = [
-                            x - step_sz, y - step_sz, hbackxy, 
-                            x, y- step_sz, hbacky,
-                            x, y, hstart
-                        ];
+                    let triA = [
+                        x - step_sz, y - step_sz, hbackxy, 
+                        x, y- step_sz, hbacky,
+                        x, y, hstart
+                    ];
 
-                        let triB = [
-                            x - step_sz, y - step_sz, hbackxy, 
-                            x, y, hstart,
-                            x - step_sz, y, hbackx
-                        ];
+                    let triB = [
+                        x - step_sz, y - step_sz, hbackxy, 
+                        x, y, hstart,
+                        x - step_sz, y, hbackx
+                    ];
 
-                        combine_tri = combine_tri.concat(triA);
-                        combine_tri = combine_tri.concat(triB);
+                    combine_tri = combine_tri.concat(triA);
+                    combine_tri = combine_tri.concat(triB);
 
 
 
-                    }
                 }
-                let floorshape = new THREE.BufferGeometry();
-                floorshape.setAttribute('position',
-                    new THREE.BufferAttribute(new Float32Array(combine_tri), 3));
-                //Shading line
-                floorshape.computeVertexNormals();
-                return floorshape;
-
-
-        }
-        // Find random x and y accross river bed, make small spheres, and place at x,y at the bedheight
-        function buildRocks(floor){
-            let rockMat = new THREE.MeshLambertMaterial({color: 0x5a5550});
-            //15 rocks
-            for (let i = 0; i < 15; i++) {
-                let x = Math.random()*7.0-3.5; //flat parts along x and y
-                let y = Math.random()*12.0-6.0;
-                let size = Math.random()*0.3+0.2; // random radius for rock size
-                let rock = new THREE.Mesh(new THREE.SphereGeometry(size, 8, 6), rockMat);
-                rock.scale.z = 0.5;
-                rock.position.set(x,y, bedHeight(x,y));
-                floor.add(rock);
-
             }
-            
+        let floorshape = new THREE.BufferGeometry();
+        floorshape.setAttribute('position',
+            new THREE.BufferAttribute(new Float32Array(combine_tri), 3));
+        //Shading line
+        floorshape.computeVertexNormals();
+        return floorshape;
+    }
+    function buildBed(){
+        //builds the floor, rocks and sewead attach. 
+        let river_shape = buildFloor();
+        let bed_mat = new THREE.ShaderMaterial({
+            vertexShader: bedVert,
+            fragmentShader: bedFrag,
+            side: THREE.DoubleSide});
+        let river_floor =  new THREE.Mesh(river_shape, bed_mat);
+        river_floor.rotation.x = -1.57;
+        river_floor.position.y = -4;
+        world.add(river_floor);
+        return river_floor;            
+    }
+
+
+    //---Rocks---
+    // Find random x and y accross river bed, make small spheres, and place at x,y at the bedheight
+    function buildRocks(floor){
+        let rockMat = new THREE.MeshLambertMaterial({color: 0x5a5550});
+        //15 rocks
+        for (let i = 0; i < 15; i++) {
+            let x = Math.random()*7.0-3.5; //flat parts along x and y
+            let y = Math.random()*12.0-6.0;
+            let size = Math.random()*0.3+0.2; // random radius for rock size
+            let rock = new THREE.Mesh(new THREE.SphereGeometry(size, 8, 6), rockMat);
+            rock.scale.z = 0.5;
+            rock.position.set(x,y, bedHeight(x,y));
+            floor.add(rock);
 
         }
+    }
 
-        function buildVeg(floor){
-            let vegMat = new THREE.ShaderMaterial({
-                vertexShader: vegVert,
-                fragmentShader: vegFrag,
-                uniforms: {time: valueX},
-                side: THREE.DoubleSide
-            });
-            for (let i = 0; i < 8; i++) {
-                let x = Math.random()*7.0-3.5;
-                let y = Math.random()*12.0-6.0;
-                let length = Math.random()*0.8+0.5 //lenght of veg 
-                let veg = new THREE.Mesh(new THREE.PlaneGeometry(0.15, length, 1, 8), vegMat);
-                veg.rotation.x = 1.57;
-                veg.position.set(x, y, bedHeight(x,y) + length/2);
-                floor.add(veg);
-            }
+    //---SeaWeed---
+    //vegetation sway vertex
+    const vegVert = `
+    uniform float time; 
+    varying float vegY; //position along the veg
+    void main() {
+        vec3 p = position;
+        float sway = sin(uv.y*1.0-time) * uv.y * 0.2;
+        p.x = p.x + sway;
+        vegY = uv.y;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    }
+    `;
+    //dark at base lighter at tip
+    const vegFrag = `
+    varying float vegY;
+    void main() {
+        vec3 darkGreen = vec3(0.04, 0.18, 0.08);
+        vec3 green = vec3(0.15, 0.45, 0.20);
+        vec3 finalColor = mix(darkGreen, green, vegY);
+        gl_FragColor = vec4(finalColor, 1.0);
+    }
+    `;
+    function buildVeg(floor){
+        let vegMat = new THREE.ShaderMaterial({
+            vertexShader: vegVert,
+            fragmentShader: vegFrag,
+            uniforms: {time: valueX},
+            side: THREE.DoubleSide
+        });
+        for (let i = 0; i < 8; i++) {
+            let x = Math.random()*7.0-3.5;
+            let y = Math.random()*12.0-6.0;
+            let length = Math.random()*0.8+0.5; //length of veg 
+            let veg = new THREE.Mesh(new THREE.PlaneGeometry(0.15, length, 1, 8), vegMat);
+            veg.rotation.x = 1.57;
+            veg.position.set(x, y, bedHeight(x,y) + length/2);
+            floor.add(veg);
         }
-        
+    }            
 
+setup();
+document.getElementById('ZoomIn').addEventListener('click', ()=>cam.position.z -= 0.5);
+document.getElementById('ZoomOut').addEventListener('click', ()=>cam.position.z += 0.5);
+document.getElementById('Left').addEventListener('click', ()=>cam.position.x -= 0.5);
+document.getElementById('Right').addEventListener('click', ()=>cam.position.x += 0.5);
+document.getElementById('Up').addEventListener('click', ()=>cam.position.y += 0.5);
+document.getElementById('Down').addEventListener('click', ()=>cam.position.y -= 0.5);
 
-
-
-        setup();
-        document.getElementById('ZoomIn').addEventListener('click', ()=>cam.position.z -= 0.5);
-        document.getElementById('ZoomOut').addEventListener('click', ()=>cam.position.z += 0.5);
-        document.getElementById('Left').addEventListener('click', ()=>cam.position.x -= 0.5);
-        document.getElementById('Right').addEventListener('click', ()=>cam.position.x += 0.5);
-        document.getElementById('Up').addEventListener('click', ()=>cam.position.y += 0.5);
-        document.getElementById('Down').addEventListener('click', ()=>cam.position.y -= 0.5);
-
-        document.getElementById('RotateLeft').addEventListener('click', ()=>cam.rotation.y += 0.2);
-        document.getElementById('RotateRight').addEventListener('click', ()=>cam.rotation.y -= 0.2);
-        document.getElementById('RotateUp').addEventListener('click', ()=>cam.rotation.x += 0.2);
-        document.getElementById('RotateDown').addEventListener('click', ()=>cam.rotation.x -= 0.2);
-    </script>
+document.getElementById('RotateLeft').addEventListener('click', ()=>cam.rotation.y += 0.2);
+document.getElementById('RotateRight').addEventListener('click', ()=>cam.rotation.y -= 0.2);
+document.getElementById('RotateUp').addEventListener('click', ()=>cam.rotation.x += 0.2);
+document.getElementById('RotateDown').addEventListener('click', ()=>cam.rotation.x -= 0.2);
+</script>
 </body>
 </html>
