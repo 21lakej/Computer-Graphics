@@ -15,9 +15,15 @@
 <button id="RotateDown">Rv</button>
 <!--Canvas at 300x300-->
 <canvas id="RiverScene" width="300" height="300"></canvas>
+<!--Import map for fish-->
+<script type="importmap">
+    { "imports": { "three": "./threejs/three.module.js" } }
+</script>
 
 <script type="module">
     import * as THREE from "./threejs/three.module.js";
+    import{ OBJLoader } from "./threejs/loaders/OBJLoader.js";
+    import{ MTLLoader } from "./threejs/loaders/MTLLoader.js";
 
     let cam, world, output;
     let valueX = {value: 0.0};
@@ -50,6 +56,7 @@
         let floor = buildBed();
         buildRocks(floor);
         buildVeg(floor);
+        buildFish();
 
         
         output = new THREE.WebGLRenderer({ antialias: true, canvas: target });
@@ -58,6 +65,7 @@
     //bumps timevaluex to make stripes flow
     function loop() {
         valueX.value = valueX.value + 0.02;
+
         output.render(world, cam);
     }        
     //---River Surface---
@@ -224,7 +232,6 @@
 
         }
     }
-
     //---SeaWeed---
     //vegetation sway vertex
     const vegVert = `
@@ -248,6 +255,7 @@
         gl_FragColor = vec4(finalColor, 1.0);
     }
     `;
+
     function buildVeg(floor){
         let vegMat = new THREE.ShaderMaterial({
             vertexShader: vegVert,
@@ -264,7 +272,26 @@
             veg.position.set(x, y, bedHeight(x,y) + length/2);
             floor.add(veg);
         }
-    }            
+    }
+    
+    //---FishModel---
+    //Loads the salmon model boilerplate
+    function buildFish(){
+        let mtlLoader = new MTLLoader();
+        mtlLoader.setPath('./models/OBJ/');
+        mtlLoader.load('Fish1.mtl', (materials) => {
+            materials.preload();
+            let objLoader = new OBJLoader();
+            objLoader.setMaterials(materials);
+            objLoader.setPath('./models/OBJ/');
+            objLoader.load('Fish1.obj', (object) => {
+                let fish = object;
+                fish.scale.set(0.3, 0.3, 0.3)
+                fish.position.set(1.5, -3.0, 0);
+                world.add(fish)
+            })
+        })
+    }
 
 setup();
 document.getElementById('ZoomIn').addEventListener('click', ()=>cam.position.z -= 0.5);
