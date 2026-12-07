@@ -26,7 +26,7 @@
     import{ MTLLoader } from "./threejs/loaders/MTLLoader.js";
 
     let cam, world, output;
-    let valueX = {value: 0.0};
+    let clock = {value: 0.0};
     
     function setup() {
         let target = document.getElementById('RiverScene');
@@ -64,7 +64,7 @@
     }
     //bumps timevaluex to make stripes flow
     function loop() {
-        valueX.value = valueX.value + 0.02;
+        clock.value = clock.value + 0.02;
 
         output.render(world, cam);
     }        
@@ -107,7 +107,7 @@
         let paint = new THREE.ShaderMaterial({
             vertexShader: riverVert,
             fragmentShader: riverFrag,
-            uniforms: {time: valueX} 
+            uniforms: {time: clock} 
         });
         let shape = new THREE.PlaneGeometry(10, 12); 
         //river surface
@@ -260,7 +260,7 @@
         let vegMat = new THREE.ShaderMaterial({
             vertexShader: vegVert,
             fragmentShader: vegFrag,
-            uniforms: {time: valueX},
+            uniforms: {time: clock},
             side: THREE.DoubleSide
         });
         for (let i = 0; i < 8; i++) {
