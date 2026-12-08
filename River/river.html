@@ -51,9 +51,9 @@
         //background color to be murky green/blue
         world.background = new THREE.Color(0x125c54);
 
-        //riversurface, makes surface and lays it above the scene.
+        //Makes surface and lays it above the scene.
         buildRiver();
-        //riverbed
+        //Riverbed, and each part of the scene
         let floor = buildBed();
         buildRocks(floor);
         buildVeg(floor);
@@ -62,7 +62,7 @@
         output = new THREE.WebGLRenderer({ antialias: true, canvas: target });
         output.setAnimationLoop(loop);
     }
-    //bumps timevaluex to make stripes flow
+    //bumps time every framee so the strupes and sewead move
     function loop() {
         clock.value = clock.value + 0.02;
 
@@ -89,14 +89,14 @@
         float edge = abs(u-0.5)*2.0; //distance from middle 
         float depth = 1.0 - edge * edge; //closeness to middle from edge
         //Waves
-        float s = sin(v*12.0 - time);
+        float s = sin(v*12.0 - time); // Wave along the river with time
         float pattern = s/2.0 + .50;
 
         vec3 darkBlue = vec3(0.0, 0.2, 0.5);
         vec3 lightBlue = vec3(0.3, 0.6, 0.9);
         vec3 veryDarkBlue = vec3(0.0, 0.05, 0.2);
         
-        //
+        
         vec3 stripeColor = mix(darkBlue, lightBlue, pattern);
         vec3 waterColor = mix(stripeColor, veryDarkBlue, depth);
 
@@ -153,6 +153,7 @@
         gl_FragColor = vec4(finalColor, 1.0);
     }
     `;
+    //Height at any spot, cos*sin + banks, k = 4/5^6. 
     //Wavy rock bottom function gives back the height of the riverbed, + (4/15625) * x^6 makes curve
     function bedHeight(x,y) {
         return Math.cos(x*6.28/2)*0.32*Math.sin(y*6.28/6) + (4/15625) * x * x * x * x * x * x;
@@ -174,7 +175,7 @@
                     let hbackx = bedHeight(x - step_sz, y);
                     let hbacky = bedHeight(x, y - step_sz);
                     let hbackxy = bedHeight(x - step_sz, y - step_sz);
-
+                    //two per square
                     let triA = [
                         x - step_sz, y - step_sz, hbackxy, 
                         x, y- step_sz, hbacky,
@@ -234,6 +235,7 @@
     }
     //---SeaWeed---
     //vegetation sway vertex
+    //inside uv.y is shape, outside uv. is the anchor, 0.2 is size
     const vegVert = `
     uniform float time; 
     varying float vegY; //position along the veg
@@ -275,7 +277,7 @@
     }
     
     //---FishModel---
-    //Loads the salmon model boilerplate
+    //Loads the salmon model, standard three.js loader
     function buildFish(){
         let mtlLoader = new MTLLoader();
         mtlLoader.setPath('./models/OBJ/');
